@@ -14,14 +14,18 @@ button.o{background:none;color:var(--tan);border:1px solid var(--tan)}button.d{b
 </style></head><body><div class="w">
 <h1>Bree Photography · Admin</h1><div class="m">Private tools for the website owner.</div>
 <div id="msg" role="status"></div>
-<div class="c" id="login"><h2>Connect</h2>
-<p class="m">Paste a GitHub access token to upload photos. It stays in this browser and is never shown on your public site.</p>
+<div class="c" id="login"><h2>Log in</h2>
+<div class="r"><div><label>Username</label><input id="lu" autocomplete="username"></div><div><label>Password</label><input id="lp" type="password" autocomplete="current-password"></div></div>
+<button id="li">Log in</button> <a href="#" id="tos" class="m">First time or can’t log in? Set up login</a></div>
+<div class="c" id="setup" style="display:none"><h2>Set up login</h2>
+<p class="m">One time only. Paste your GitHub token once. It is locked with the username and password you choose, so next time you only log in. Use a long password (12+ characters).</p>
 <div class="r"><div><label>GitHub username</label><input id="o" value="Blink-223"></div><div><label>Repository</label><input id="r" value="breephotography"></div></div>
-<label>Access token</label><input id="k" type="password" autocomplete="off" placeholder="github_pat_…">
-<p class="m"><label style="display:inline"><input id="sv" type="checkbox" style="width:auto" checked> Remember on this device (only tick on your own phone or computer)</label></p>
-<button id="go">Connect</button></div>
+<label>GitHub access token</label><input id="k" type="password" autocomplete="off" placeholder="github_pat_…">
+<div class="r"><div><label>Choose a username</label><input id="nu" autocomplete="username"></div><div><label>Choose a password</label><input id="np" type="password" autocomplete="new-password"></div></div>
+<button id="mk">Create login</button> <a href="#" id="tol" class="m">Back to log in</a></div>
 
 <div id="app" style="display:none">
+<p class="m"><a href="#" onclick="location.reload();return false" style="color:var(--tan)">Log out</a></p>
 <div class="t"><button id="t1">Inquiries</button><button class="o" id="t2">Photos</button></div>
 
 <div class="c" id="p1"><h2>Inquiries</h2>
@@ -38,18 +42,28 @@ button.o{background:none;color:var(--tan);border:1px solid var(--tan)}button.d{b
 </div></div>
 <script>
 const $=s=>document.querySelector(s);let S={o:'Blink-223',r:'breephotography',t:''};
-try{Object.assign(S,JSON.parse(localStorage.getItem('bree')||'{}'))}catch(e){}
-$('#o').value=S.o;$('#r').value=S.r;$('#k').value=S.t;
 const msg=t=>{const e=$('#msg');e.textContent=t;e.style.display='block';clearTimeout(e._t);e._t=setTimeout(()=>e.style.display='none',7000)};
 const enc=s=>btoa(unescape(encodeURIComponent(s))),dec=b=>decodeURIComponent(escape(atob(b.replace(/\s/g,''))));
 const api=(p,o={})=>fetch('https://api.github.com/repos/'+S.o+'/'+S.r+'/'+p,{...o,headers:{Authorization:'Bearer '+S.t,Accept:'application/vnd.github+json','Content-Type':'application/json'}});
 async function getJ(){const r=await api('contents/photos.json?ref=main');if(r.status==404)return{sha:null,list:[]};if(!r.ok)throw new Error('Could not read photo list');const j=await r.json();return{sha:j.sha,list:JSON.parse(dec(j.content))}}
 async function putJ(sha,list,m){const b={message:m,content:enc(JSON.stringify(list,null,1)),branch:'main'};if(sha)b.sha=sha;const r=await api('contents/photos.json',{method:'PUT',body:JSON.stringify(b)});if(!r.ok)throw new Error((await r.json()).message)}
 const rs=f=>new Promise((ok,no)=>{const i=new Image;i.onload=()=>{const s=Math.min(1,1400/Math.max(i.width,i.height)),w=Math.round(i.width*s),h=Math.round(i.height*s),c=document.createElement('canvas');c.width=w;c.height=h;c.getContext('2d').drawImage(i,0,0,w,h);ok({b:c.toDataURL('image/jpeg',.82).split(',')[1],r:Math.round(h/w*100)})};i.onerror=()=>no(new Error('Could not read '+f.name));i.src=URL.createObjectURL(f)});
-$('#go').onclick=async()=>{S={o:$('#o').value.trim(),r:$('#r').value.trim(),t:$('#k').value.trim()};
-try{const r=await api('');if(!r.ok)throw 0;const j=await r.json();if(j.permissions&&!j.permissions.push)throw 1;
-if($('#sv').checked)try{localStorage.setItem('bree',JSON.stringify(S))}catch(e){}
-$('#login').style.display='none';$('#app').style.display='block';load()}catch(e){msg(e===1?'This token cannot write to the repository. Check its permissions.':'Could not connect. Check the username, repository and token.')}};
+const te=new TextEncoder(),b64=u=>btoa(String.fromCharCode(...new Uint8Array(u))),ub=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+async function dk(u,p,salt,it){const m=await crypto.subtle.importKey('raw',te.encode(u.toLowerCase()+':'+p),'PBKDF2',false,['deriveKey']);return crypto.subtle.deriveKey({name:'PBKDF2',salt,iterations:it,hash:'SHA-256'},m,{name:'AES-GCM',length:256},false,['encrypt','decrypt'])}
+const view=v=>{$('#login').style.display=v=='l'?'block':'none';$('#setup').style.display=v=='s'?'block':'none';$('#app').style.display=v=='a'?'block':'none'};
+fetch('vault.json?'+Date.now()).then(r=>view(r.ok?'l':'s')).catch(()=>view('l'));
+$('#tos').onclick=e=>{e.preventDefault();view('s')};$('#tol').onclick=e=>{e.preventDefault();view('l')};
+$('#li').onclick=async()=>{$('#li').disabled=true;try{const r=await fetch('vault.json?'+Date.now());if(!r.ok){view('s');throw new Error('No login found yet. Please set it up first.')}
+const v=await r.json();let pt;try{pt=await crypto.subtle.decrypt({name:'AES-GCM',iv:ub(v.iv)},await dk($('#lu').value.trim(),$('#lp').value,ub(v.salt),v.it),ub(v.data))}catch(x){throw new Error('Wrong username or password.')}
+S=JSON.parse(new TextDecoder().decode(pt));$('#lp').value='';view('a');load()}catch(e){msg(e.message)}$('#li').disabled=false};
+$('#mk').onclick=async()=>{const u=$('#nu').value.trim(),p=$('#np').value;S={o:$('#o').value.trim(),r:$('#r').value.trim(),t:$('#k').value.trim()};
+if(u.length<3||p.length<12)return msg('Username needs 3+ characters and password 12+ characters.');
+$('#mk').disabled=true;try{const r=await api('');if(!r.ok)throw new Error('Could not connect. Check the username, repository and token.');const j=await r.json();if(j.permissions&&!j.permissions.push)throw new Error('This token cannot write to the repository.');
+const salt=crypto.getRandomValues(new Uint8Array(16)),iv=crypto.getRandomValues(new Uint8Array(12)),it=600000;
+const ct=await crypto.subtle.encrypt({name:'AES-GCM',iv},await dk(u,p,salt,it),te.encode(JSON.stringify(S)));
+const ex=await api('contents/vault.json?ref=main'),bd={message:'Set up admin login',content:enc(JSON.stringify({v:1,it,salt:b64(salt),iv:b64(iv),data:b64(ct)})),branch:'main'};if(ex.ok)bd.sha=(await ex.json()).sha;
+const w=await api('contents/vault.json',{method:'PUT',body:JSON.stringify(bd)});if(!w.ok)throw new Error((await w.json()).message);
+$('#k').value='';$('#np').value='';msg('Login created. Next time, just log in.');view('a');load()}catch(e){msg(e.message)}$('#mk').disabled=false};
 const tab=n=>{$('#p1').style.display=n==1?'block':'none';$('#p2').style.display=n==2?'block':'none';$('#t1').className=n==1?'':'o';$('#t2').className=n==2?'':'o'};
 $('#t1').onclick=()=>tab(1);$('#t2').onclick=()=>tab(2);
 async function load(){try{const{list}=await getJ(),g=$('#g');g.innerHTML='';if(!list.length)g.textContent='No photos uploaded yet.';
@@ -62,5 +76,4 @@ list.push({file:name,c,t:$('#t').value.trim()||f.name.replace(/\.[^.]+$/,'').rep
 await putJ(sha,list,'Update photos list');msg('Done! Photos appear on the site in 1 to 2 minutes.');$('#f').value='';load()}catch(e){msg('Upload failed: '+e.message)}$('#up').disabled=false};
 async function del(p){if(!confirm('Delete this photo?'))return;try{const r=await api('contents/photos/'+p.file+'?ref=main');if(r.ok){const j=await r.json();await api('contents/photos/'+p.file,{method:'DELETE',body:JSON.stringify({message:'Delete photo',sha:j.sha,branch:'main'})})}
 const{sha,list}=await getJ();await putJ(sha,list.filter(x=>x.file!==p.file),'Update photos list');msg('Deleted.');load()}catch(e){msg('Delete failed: '+e.message)}}
-if(S.t)$('#go').click();
 </script></body></html>
