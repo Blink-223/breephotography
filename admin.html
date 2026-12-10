@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="robots" content="noindex,nofollow"><title>Bree Photography Admin</title>
+<style>
+:root{--bg:#0d0c0b;--card:#171411;--line:#2c2722;--ink:#f2ece3;--mut:#a89f93;--tan:#dcb48a}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,sans-serif;padding:max(20px,env(safe-area-inset-top)) 20px 60px}
+.w{max-width:900px;margin:auto}h1{font:600 30px Georgia,serif;margin:0 0 4px}h2{font:600 22px Georgia,serif;margin:0 0 12px}.m{color:var(--mut);font-size:14px}
+.c{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:20px;margin:16px 0}
+input,select{font:inherit;padding:11px 12px;border-radius:4px;border:1px solid var(--line);background:#1d1a17;color:var(--ink);width:100%}
+button,.b{font:inherit;background:var(--tan);color:#1a1511;font-weight:600;border:0;cursor:pointer;padding:11px 20px;display:inline-block;text-decoration:none;border-radius:4px}
+button.o{background:none;color:var(--tan);border:1px solid var(--tan)}button.d{background:#8a2f2f;color:#fff;padding:6px 12px;font-size:13px}button:disabled{opacity:.5}
+.r{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin:12px 0}label{font-size:13px;color:var(--mut);display:block;margin-bottom:4px}
+.t{display:flex;gap:8px;margin:18px 0}.g{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px}.g div{background:#1d1a17;border-radius:6px;overflow:hidden;font-size:12px}.g img{width:100%;aspect-ratio:1;object-fit:cover;display:block}.g p{margin:6px 8px}.g button{margin:0 8px 8px}
+#msg{position:sticky;top:8px;background:var(--tan);color:#1a1511;padding:10px 14px;border-radius:4px;display:none;font-weight:600;z-index:9}
+</style></head><body><div class="w">
+<h1>Bree Photography · Admin</h1><div class="m">Private tools for the website owner.</div>
+<div id="msg" role="status"></div>
+<div class="c" id="login"><h2>Connect</h2>
+<p class="m">Paste a GitHub access token to upload photos. It stays in this browser and is never shown on your public site.</p>
+<div class="r"><div><label>GitHub username</label><input id="o" value="Blink-223"></div><div><label>Repository</label><input id="r" value="breephotography"></div></div>
+<label>Access token</label><input id="k" type="password" autocomplete="off" placeholder="github_pat_…">
+<p class="m"><label style="display:inline"><input id="sv" type="checkbox" style="width:auto" checked> Remember on this device (only tick on your own phone or computer)</label></p>
+<button id="go">Connect</button></div>
+
+<div id="app" style="display:none">
+<div class="t"><button id="t1">Inquiries</button><button class="o" id="t2">Photos</button></div>
+
+<div class="c" id="p1"><h2>Inquiries</h2>
+<p class="m">Every booking is saved in Formspree and also emailed to you. For privacy, inquiries are read in your Formspree account rather than on this page.</p>
+<p><a class="b" target="_blank" rel="noopener" href="https://formspree.io/forms/mnpvjogn/submissions">Open inquiries inbox</a></p>
+<p class="m">Tip: in Formspree, use <b>Export</b> to download all bookings as a spreadsheet.</p></div>
+
+<div id="p2" style="display:none"><div class="c"><h2>Upload photos</h2>
+<div class="r"><div><label>Where should it appear?</label><select id="c"><option>Hero</option><option>Christmas &amp; Holiday</option><option>Kiddie &amp; Birthdays</option><option>Events</option><option>Portraits</option></select></div>
+<div><label>Title (optional, applies to all selected)</label><input id="t" placeholder="e.g. Mia’s 1st Birthday"></div></div>
+<input id="f" type="file" accept="image/*" multiple><p class="m">Photos are resized automatically. <b>Hero</b> is the big banner photo on the home page (the newest one is used). Other categories fill the portfolio gallery.</p>
+<button id="up">Upload</button></div>
+<div class="c"><h2>Your photos</h2><div class="g" id="g"></div></div></div>
+</div></div>
+<script>
+const $=s=>document.querySelector(s);let S={o:'Blink-223',r:'breephotography',t:''};
+try{Object.assign(S,JSON.parse(localStorage.getItem('bree')||'{}'))}catch(e){}
+$('#o').value=S.o;$('#r').value=S.r;$('#k').value=S.t;
+const msg=t=>{const e=$('#msg');e.textContent=t;e.style.display='block';clearTimeout(e._t);e._t=setTimeout(()=>e.style.display='none',7000)};
+const enc=s=>btoa(unescape(encodeURIComponent(s))),dec=b=>decodeURIComponent(escape(atob(b.replace(/\s/g,''))));
+const api=(p,o={})=>fetch('https://api.github.com/repos/'+S.o+'/'+S.r+'/'+p,{...o,headers:{Authorization:'Bearer '+S.t,Accept:'application/vnd.github+json','Content-Type':'application/json'}});
+async function getJ(){const r=await api('contents/photos.json?ref=main');if(r.status==404)return{sha:null,list:[]};if(!r.ok)throw new Error('Could not read photo list');const j=await r.json();return{sha:j.sha,list:JSON.parse(dec(j.content))}}
+async function putJ(sha,list,m){const b={message:m,content:enc(JSON.stringify(list,null,1)),branch:'main'};if(sha)b.sha=sha;const r=await api('contents/photos.json',{method:'PUT',body:JSON.stringify(b)});if(!r.ok)throw new Error((await r.json()).message)}
+const rs=f=>new Promise((ok,no)=>{const i=new Image;i.onload=()=>{const s=Math.min(1,1400/Math.max(i.width,i.height)),w=Math.round(i.width*s),h=Math.round(i.height*s),c=document.createElement('canvas');c.width=w;c.height=h;c.getContext('2d').drawImage(i,0,0,w,h);ok({b:c.toDataURL('image/jpeg',.82).split(',')[1],r:Math.round(h/w*100)})};i.onerror=()=>no(new Error('Could not read '+f.name));i.src=URL.createObjectURL(f)});
+$('#go').onclick=async()=>{S={o:$('#o').value.trim(),r:$('#r').value.trim(),t:$('#k').value.trim()};
+try{const r=await api('');if(!r.ok)throw 0;const j=await r.json();if(j.permissions&&!j.permissions.push)throw 1;
+if($('#sv').checked)try{localStorage.setItem('bree',JSON.stringify(S))}catch(e){}
+$('#login').style.display='none';$('#app').style.display='block';load()}catch(e){msg(e===1?'This token cannot write to the repository. Check its permissions.':'Could not connect. Check the username, repository and token.')}};
+const tab=n=>{$('#p1').style.display=n==1?'block':'none';$('#p2').style.display=n==2?'block':'none';$('#t1').className=n==1?'':'o';$('#t2').className=n==2?'':'o'};
+$('#t1').onclick=()=>tab(1);$('#t2').onclick=()=>tab(2);
+async function load(){try{const{list}=await getJ(),g=$('#g');g.innerHTML='';if(!list.length)g.textContent='No photos uploaded yet.';
+list.forEach(p=>{const d=document.createElement('div'),im=new Image,pp=document.createElement('p'),b=document.createElement('button');im.src='photos/'+p.file;pp.textContent=p.c+' · '+p.t;b.textContent='Delete';b.className='d';b.onclick=()=>del(p);d.append(im,pp,b);g.append(d)})}catch(e){msg(e.message)}}
+$('#up').onclick=async()=>{const fs=[...$('#f').files];if(!fs.length)return msg('Choose photos first.');const c=$('#c').value;$('#up').disabled=true;
+try{const{sha,list}=await getJ();let n=0;
+for(const f of fs){msg('Uploading '+(++n)+' of '+fs.length+'…');const x=await rs(f),name=Date.now()+'-'+n+'.jpg';
+const r=await api('contents/photos/'+name,{method:'PUT',body:JSON.stringify({message:'Add photo',content:x.b,branch:'main'})});if(!r.ok)throw new Error((await r.json()).message);
+list.push({file:name,c,t:$('#t').value.trim()||f.name.replace(/\.[^.]+$/,'').replace(/[-_]+/g,' '),r:x.r})}
+await putJ(sha,list,'Update photos list');msg('Done! Photos appear on the site in 1 to 2 minutes.');$('#f').value='';load()}catch(e){msg('Upload failed: '+e.message)}$('#up').disabled=false};
+async function del(p){if(!confirm('Delete this photo?'))return;try{const r=await api('contents/photos/'+p.file+'?ref=main');if(r.ok){const j=await r.json();await api('contents/photos/'+p.file,{method:'DELETE',body:JSON.stringify({message:'Delete photo',sha:j.sha,branch:'main'})})}
+const{sha,list}=await getJ();await putJ(sha,list.filter(x=>x.file!==p.file),'Update photos list');msg('Deleted.');load()}catch(e){msg('Delete failed: '+e.message)}}
+if(S.t)$('#go').click();
+</script></body></html>
